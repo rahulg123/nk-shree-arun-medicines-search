@@ -1,0 +1,7 @@
+{
+  "name": "nk-search",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

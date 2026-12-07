@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Medicine Search</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg:     var(--tg-theme-secondary-bg-color, #efeff4);
+      --panel:  var(--tg-theme-bg-color, #ffffff);
+      --text:   var(--tg-theme-text-color, #1c1c1e);
+      --hint:   var(--tg-theme-hint-color, #8e8e93);
+      --accent: var(--tg-theme-button-color, #2481cc);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --line:   rgba(127,127,127,.18);
+      --mark:   rgba(255, 196, 0, .35);
+      --warn-bg: rgba(255, 149, 0, .14);
+      --warn:   #c46a00;
+      --r: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      min-height: 100%;
+      background: var(--bg); color: var(--text);
+      font: 15px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .top {
+      position: sticky; top: 0; z-index: 5;
+      background: var(--bg);
+      padding: 12px 12px 8px;
+    }
+    .search {
+      position: relative;
+      display: flex; align-items: center;
+      background: var(--panel);
+      border-radius: var(--r);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+    .search svg { position: absolute; left: 12px; width: 18px; height: 18px; color: var(--hint); pointer-events: none; }
+    #q {
+      flex: 1; min-width: 0;
+      border: 0; outline: 0; background: transparent; color: var(--text);
+      font: inherit; font-size: 16px; /* 16px stops iOS zooming on focus */
+      padding: 12px 40px 12px 38px;
+      -webkit-appearance: none; appearance: none;
+    }
+    #q::placeholder { color: var(--hint); }
+    #q::-webkit-search-cancel-button { display: none; }
+    #clear {
+      position: absolute; right: 4px;
+      width: 36px; height: 36px; border: 0; background: none;
+      color: var(--hint); font-size: 20px; cursor: pointer; display: none;
+    }
+    #clear.on { display: block; }
+    .meta {
+      display: flex; justify-content: space-between; align-items: center;
+      min-height: 22px; padding: 6px 4px 0;
+      font-size: 12px; color: var(--hint);
+      font-variant-numeric: tabular-nums;
+    }
+    .dot { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; visibility: hidden; }
+    .dot.on { visibility: visible; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #list { list-style: none; padding: 0 12px 24px; }
+    #list li {
+      background: var(--panel);
+      padding: 11px 14px;
+      box-shadow: 0 0.5px 0 var(--line);
+    }
+    #list li:first-child { border-top-left-radius: var(--r); border-top-right-radius: var(--r); }
+    #list li:last-child  { border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r); box-shadow: none; }
+    .name { font-weight: 600; font-size: 15px; letter-spacing: .01em; word-break: break-word; }
+    .salt { margin-top: 3px; font-size: 14px; color: var(--hint); word-break: break-word; }
+    .salt.none { font-style: italic; }
+    .tag {
+      display: inline-block; margin-left: 6px; padding: 1px 7px; vertical-align: 1px;
+      border-radius: 6px; font-size: 11px; font-weight: 600;
+      background: var(--warn-bg); color: var(--warn);
+    }
+    mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+    #list.stale { opacity: .55; transition: opacity .15s; }
+
+    .state { padding: 40px 28px; text-align: center; color: var(--hint); }
+    .state h2 { font-size: 17px; color: var(--text); margin-bottom: 6px; font-weight: 600; }
+    .state p { font-size: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+    .chip, .btn {
+      border: 0; border-radius: 999px; cursor: pointer; font: inherit;
+      padding: 7px 14px; font-size: 14px;
+    }
+    .chip { background: var(--panel); color: var(--accent); box-shadow: 0 0 0 1px var(--line); }
+    .btn { background: var(--accent); color: var(--accent-text); margin-top: 16px; padding: 9px 22px; font-weight: 600; }
+    .chip:active, .btn:active { opacity: .7; }
+    .mono { font-family: ui-monospace, Menlo, monospace; user-select: all; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             placeholder="Type a salt or medicine name" aria-label="Search by salt or medicine name" disabled>
+      <button id="clear" type="button" aria-label="Clear">×</button>
+    </label>
+    <div class="meta"><span id="meta" aria-live="polite">Connecting…</span><span id="busy" class="dot"></span></div>
+  </div>
+
+  <ul id="list"></ul>
+  <div id="state" class="state"></div>
+
+<script>
+  // Paste the Apps Script web-app URL (ends in /exec) after deploying.
+  const GAS_URL = 'PASTE_GAS_EXEC_URL';
+
+  const DEBOUNCE_MS = 250;
+  const MIN_CHARS = 2;
+  const EXAMPLES = ['para', 'panto domp', 'cefix', 'montel'];
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const DEMO = isLocal && (new URLSearchParams(location.search).has('demo') || GAS_URL.startsWith('PASTE'));
+
+  const $ = id => document.getElementById(id);
+  const input = $('q'), list = $('list'), state = $('state'), meta = $('meta'), busy = $('busy');
+
+  // Results for recent queries, kept in memory only for this session (instant backspace).
+  const memo = new Map();
+  let seq = 0;          // increments per request; only the latest one may render
+  let timer = null;
+  let inflight = null;  // AbortController of the newest request
+
+  // ── Transport ──────────────────────────────────────────────────────
+  function initData() {
+    if (tg && tg.initData) return tg.initData;
+    return '';
+  }
+
+  async function call(action, extra) {
+    if (DEMO) return demoCall(action, extra);
+    const ctrl = new AbortController();
+    if (action === 'search') { if (inflight) inflight.abort(); inflight = ctrl; }
+    const t = setTimeout(() => ctrl.abort('timeout'), 20000);
+    try {
+      // text/plain body = "simple" CORS request: no preflight, and the signed session stays out of the URL.
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        body: JSON.stringify(Object.assign({ action, initData: initData() }, extra)),
+        signal: ctrl.signal
+      });
+      const data = await res.json();
+      if (!data.ok) { const e = new Error(data.error || 'Server error'); e.code = data.code; throw e; }
+      return data;
+    } catch (e) {
+      if (e.name === 'AbortError' && ctrl.signal.reason !== 'timeout') { e.code = 'aborted'; throw e; }
+      if (ctrl.signal.reason === 'timeout') throw new Error('The server took too long to answer.');
+      if (!e.code && e instanceof TypeError) throw new Error('Could not reach the server. Check your connection.');
+      throw e;
+    } finally { clearTimeout(t); }
+  }
+
+  // Local preview: same search code as the server, run against local sample data.
+  let demoCatalog = null;
+  async function demoCall(action, extra) {
+    if (!demoCatalog) {
+      await new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = '../apps-script/Search.js'; s.onload = ok; s.onerror = () => fail(new Error('Serve the repo root for preview.'));
+        document.head.appendChild(s);
+      });
+      let rows;
+      try { rows = await (await fetch('../data/catalog.json')).json(); }
+      catch (_) { rows = await (await fetch('../sample/catalog.sample.json')).json(); }
+      demoCatalog = prepareCatalog_(rows);
+    }
+    await new Promise(r => setTimeout(r, 150 + Math.random() * 350));
+    const p = new URLSearchParams(location.search);
+    if (p.has('denied')) { const e = new Error('Access denied. Ask the admin to add Telegram ID 123456789 to the Users tab.'); e.code = 'denied'; throw e; }
+    if (action === 'hello') return { ok: true, user: { name: 'Preview' }, catalogSize: demoCatalog.length };
+    if (p.has('fail')) throw new Error('Could not reach the server. Check your connection.');
+    return Object.assign({ ok: true }, searchCatalog_(demoCatalog, extra.query, 20));
+  }
+
+  // ── Rendering ──────────────────────────────────────────────────────
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+  function highlight(text, words) {
+    if (!words.length) return esc(text);
+    // Same rule as the server: 1–2 letter words only match at the start of a word.
+    const pattern = words.map(w => (w.length < 3 ? '\\b' : '') + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp('(' + pattern + ')', 'gi');
+    return text.split(re).map((part, i) => i % 2 ? '<mark>' + esc(part) + '</mark>' : esc(part)).join('');
+  }
+
+  function setState(html) {
+    state.innerHTML = html;
+    state.classList.toggle('hidden', !html);
+  }
+
+  function showIdle() {
+    list.innerHTML = '';
+    list.classList.remove('stale');
+    meta.textContent = window.__catalogSize ? window.__catalogSize + ' medicines' : '';
+    setState(
+      '<h2>Search by salt</h2><p>Type a few letters of a salt or medicine name. Add a second word to narrow combinations.</p>' +
+      '<div class="chips">' + EXAMPLES.map(x => '<button class="chip" data-q="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>'
+    );
+  }
+
+  function render(data) {
+    const words = norm(data.query || '').split(' ').filter(Boolean);
+    list.classList.remove('stale');
+    if (!data.results.length) {
+      list.innerHTML = '';
+      meta.textContent = 'No matches';
+      setState('<h2>No matches</h2><p>Nothing found for “' + esc(input.value.trim()) + '”. Try fewer letters, or check the spelling.</p>');
+      return;
+    }
+    setState('');
+    meta.textContent = data.total > data.results.length
+      ? 'Top ' + data.results.length + ' of ' + data.total + ' — type more to narrow'
+      : data.total + (data.total === 1 ? ' match' : ' matches');
+    list.innerHTML = data.results.map(r =>
+      '<li><div class="name">' + highlight(r.name, words) +
+        (r.status ? '<span class="tag">' + esc(r.status) + '</span>' : '') + '</div>' +
+        (r.salt ? '<div class="salt">' + highlight(r.salt, words) + '</div>' : '<div class="salt none">Salt not listed</div>') +
+      '</li>'
+    ).join('');
+  }
+
+  function showError(err, retry) {
+    list.innerHTML = '';
+    busy.classList.remove('on');
+    if (err.code === 'denied') {
+      input.disabled = true;
+      meta.textContent = '';
+      const id = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : '';
+      setState('<h2>No access yet</h2><p>' + esc(err.message) + '</p>' +
+        (id ? '<p style="margin-top:12px">Your Telegram ID: <span class="mono">' + esc(id) + '</span></p>' : ''));
+      return;
+    }
+    if (err.code === 'no_session' || err.code === 'expired' || err.code === 'bad_session') {
+      meta.textContent = '';
+      setState('<h2>Open from Telegram</h2><p>' + esc(err.message) + '</p>');
+      return;
+    }
+    meta.textContent = 'Error';
+    setState('<h2>Something went wrong</h2><p>' + esc(err.message) + '</p><button class="btn" id="retry">Retry</button>');
+    $('retry').onclick = retry;
+  }
+
+  // ── Search flow ────────────────────────────────────────────────────
+  function onInput() {
+    const raw = input.value;
+    $('clear').classList.toggle('on', raw.length > 0);
+    clearTimeout(timer);
+    const key = norm(raw);
+    if (key.replace(/ /g, '').length < MIN_CHARS) {
+      seq++; if (inflight) inflight.abort();
+      busy.classList.remove('on');
+      if (!key) return showIdle();
+      list.innerHTML = ''; meta.textContent = 'Keep typing…'; setState('');
+      return;
+    }
+    if (memo.has(key)) { seq++; if (inflight) inflight.abort(); busy.classList.remove('on'); return render(memo.get(key)); }
+    list.classList.add('stale');
+    busy.classList.add('on');
+    timer = setTimeout(() => runSearch(key), DEBOUNCE_MS);
+  }
+
+  async function runSearch(key) {
+    const mine = ++seq;
+    busy.classList.add('on');
+    try {
+      const data = await call('search', { query: key });
+      memo.set(key, data);
+      if (memo.size > 100) memo.delete(memo.keys().next().value);
+      if (mine !== seq) return;           // a newer query has started; drop this answer
+      busy.classList.remove('on');
+      render(data);
+    } catch (err) {
+      if (err.code === 'aborted' || mine !== seq) return;
+      showError(err, () => runSearch(key));
+    }
+  }
+
+  input.addEventListener('input', onInput);
+  $('clear').addEventListener('click', () => { input.value = ''; onInput(); input.focus(); });
+  state.addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (chip) { input.value = chip.dataset.q; onInput(); input.focus(); }
+  });
+  // Hide the keyboard when the user scrolls results.
+  list.addEventListener('touchstart', () => input.blur(), { passive: true });
+
+  // ── Start ──────────────────────────────────────────────────────────
+  async function start() {
+    if (!DEMO && GAS_URL.startsWith('PASTE')) {
+      meta.textContent = '';
+      return setState('<h2>Not configured</h2><p>Set GAS_URL in docs/index.html to the Apps Script /exec URL.</p>');
+    }
+    busy.classList.add('on');
+    setState('');
+    try {
+      const hello = await call('hello', {});
+      window.__catalogSize = hello.catalogSize;
+      busy.classList.remove('on');
+      input.disabled = false;
+      if (input.value.trim()) onInput(); else showIdle();
+      if (!tg || !tg.platform || !/ios|android/.test(tg.platform)) input.focus();
+    } catch (err) {
+      showError(err, start);
+    }
+  }
+  start();
+</script>
+</body>
+</html>

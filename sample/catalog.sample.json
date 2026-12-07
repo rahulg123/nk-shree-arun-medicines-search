@@ -1,0 +1,20 @@
+[
+ {"name": "DOLO 650 1X15", "salt": "Paracetamol", "status": ""},
+ {"name": "DOLOCOLD TAB 1X10", "salt": "Paracetamol + Phenylephrine + Chlorpheniramine Maleate", "status": "Verify"},
+ {"name": "ACEFLAM P TAB 1X10", "salt": "Aceclofenac + Paracetamol", "status": ""},
+ {"name": "MEGACECLO SP TAB 1X10X2", "salt": "Aceclofenac + Paracetamol + Serratiopeptidase", "status": ""},
+ {"name": "REACTIN 100 SR TAB", "salt": "Aceclofenac", "status": "Verify"},
+ {"name": "MOZA PLUS 10 CAP 1*10CAP TAB", "salt": "Pantoprazole + Mosapride", "status": ""},
+ {"name": "PANTOS L CAP 1X10", "salt": "Pantoprazole + Levosulpiride", "status": ""},
+ {"name": "PANTOS DSR CAP 1X10C", "salt": "Pantoprazole + Domperidone", "status": ""},
+ {"name": "RABESEC DSR CAP", "salt": "Rabeprazole + Domperidone", "status": ""},
+ {"name": "UROMAG-D TAB 1X15", "salt": "Tamsulosin and Dutasteride", "status": ""},
+ {"name": "SILOSWIFT D8 TAB", "salt": "Silodosin + Dutasteride", "status": ""},
+ {"name": "DANFREE SHAMPOO 2% 100ML", "salt": "Ketoconazole", "status": ""},
+ {"name": "KETOSCORE SHAMPOO 100ML", "salt": "Ketoconazole", "status": "Verify"},
+ {"name": "METROGYL ER 600 1X15", "salt": "Metronidazole", "status": ""},
+ {"name": "PERINORM CD TAB 10 CAP", "salt": "Metoclopramide", "status": ""},
+ {"name": "EVION 400 CAP 1X20", "salt": "Tocopheryl Acetate (Vitamin E)", "status": ""},
+ {"name": "NEUROBION FORTE TAB 1X30", "salt": "Vitamin B1 + Vitamin B6 + Vitamin B12", "status": ""},
+ {"name": "PLATIGUD SYRUP 150ML", "salt": "", "status": "Missing"}
+]
